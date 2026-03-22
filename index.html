@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>大富豪カウンター</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0f1923;color:#e0e0e0;font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif;height:100dvh;display:flex;flex-direction:column;user-select:none;-webkit-user-select:none;overflow:hidden}
+.top-bar{display:flex;justify-content:space-between;align-items:center;padding:4px 8px;flex-shrink:0;font-size:clamp(11px,2.4vw,16px);font-weight:bold}
+.top-bar .info{color:#a8dadc}
+.legend{display:flex;gap:8px;padding:2px 8px;flex-shrink:0;font-size:clamp(9px,1.8vw,12px);flex-wrap:wrap}
+.legend span{display:flex;align-items:center;gap:3px}
+.legend .box{display:inline-block;width:14px;height:14px;border-radius:3px}
+.box-unknown{background:#f1faee}
+.box-played{background:#4a4a4a}
+.box-mine{background:#1b4965;border:1px solid #a8dadc}
+.grid{display:grid;grid-template-columns:32px repeat(13,1fr);gap:2px;padding:2px 4px;flex-shrink:0}
+.hdr{display:flex;align-items:center;justify-content:center;font-size:clamp(8px,1.9vw,13px);font-weight:bold;color:#a8dadc;gap:1px}
+.hdr-mark{font-size:clamp(6px,1.2vw,10px);flex-shrink:0}
+.suit-lbl{display:flex;align-items:center;justify-content:center;font-size:clamp(12px,3vw,20px);font-weight:bold;background:#1d3557;border-radius:3px;position:relative}
+.suit-mark{font-size:clamp(6px,1.2vw,10px);position:absolute;right:1px;top:0}
+.suit-s,.suit-c{color:#1a1a2e}
+.suit-h,.suit-d{color:#e63946}
+.card{display:flex;align-items:center;justify-content:center;font-size:clamp(10px,2.2vw,16px);font-weight:bold;background:#f1faee;border-radius:4px;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:all .08s;aspect-ratio:1.1}
+.card:active{transform:scale(.9)}
+.card.state-unknown{background:#f1faee}
+.card.state-played{background:#4a4a4a;color:#888!important;opacity:.6}
+.card.state-mine{background:#1b4965;border:2px solid #a8dadc}
+.card.s:not(.state-played),.card.c:not(.state-played){color:#1a1a2e}
+.card.h:not(.state-played),.card.d:not(.state-played){color:#e63946}
+.card.state-mine{color:#a8dadc!important}
+.joker-row{display:flex;padding:2px 4px;flex-shrink:0}
+.joker-row .spacer{width:32px;flex-shrink:0;margin-right:2px}
+.joker-btn{flex:1;display:flex;align-items:center;justify-content:center;font-size:clamp(11px,2.2vw,16px);font-weight:bold;color:#9b5de5;background:#f1faee;border:none;border-radius:4px;cursor:pointer;-webkit-tap-highlight-color:transparent;padding:6px 0}
+.joker-btn:active{transform:scale(.95)}
+.joker-btn.state-played{background:#4a4a4a;color:#888!important;opacity:.6}
+.joker-btn.state-mine{background:#1b4965;color:#a8dadc!important;border:2px solid #a8dadc}
+.count-row{display:grid;grid-template-columns:32px repeat(13,1fr);gap:2px;padding:2px 4px;flex-shrink:0}
+.count-cell{display:flex;align-items:center;justify-content:center;font-size:clamp(9px,1.8vw,13px);font-weight:bold;color:#a8dadc}
+.count-cell.warn{color:#f4a261}
+.count-cell.zero{color:#e63946}
+.alerts{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:4px 8px;display:flex;flex-direction:column;gap:3px}
+.alert-item{padding:5px 8px;border-radius:6px;font-size:clamp(11px,2.2vw,15px);font-weight:bold;flex-shrink:0}
+.alert-danger{background:#e6394633;color:#e63946;border:1px solid #e6394666}
+.alert-warn{background:#f4a26133;color:#f4a261;border:1px solid #f4a26166}
+.alert-info{background:#a8dadc22;color:#a8dadc;border:1px solid #a8dadc44}
+.alert-safe{background:#2a9d8f22;color:#2a9d8f;border:1px solid #2a9d8f44}
+.no-alert{color:#555;font-size:clamp(11px,2vw,14px);text-align:center;padding:10px}
+.bottom-bar{display:flex;gap:6px;padding:6px 8px;flex-shrink:0}
+.btn{flex:1;padding:8px 0;font-size:clamp(12px,2.4vw,16px);font-weight:bold;color:#f1faee;border:none;border-radius:6px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.btn:active{transform:scale(.95)}
+.btn-undo{background:#6c757d}
+.btn-reset{background:#e63946}
+</style>
+</head>
+<body>
+
+<div class="top-bar">
+  <span class="info" id="countText">相手の残り: ?枚</span>
+  <span class="info" id="myCount">自分: 0枚</span>
+</div>
+<div class="legend">
+  <span><span class="box box-unknown"></span>未出</span>
+  <span><span class="box box-played"></span>場に出た</span>
+  <span><span class="box box-mine"></span>自分</span>
+  <span>🔴同数革命</span>
+  <span>🟡Jo込み</span>
+</div>
+
+<div class="grid" id="grid"></div>
+<div class="joker-row">
+  <div class="spacer"></div>
+  <button class="joker-btn" id="jokerBtn" onclick="cycleCard('jo')">JOKER</button>
+</div>
+<div class="count-row" id="countRow"></div>
+<div class="alerts" id="alerts"></div>
+<div class="bottom-bar">
+  <button class="btn btn-undo" onclick="undo()">↩ 戻す</button>
+  <button class="btn btn-reset" onclick="resetAll()">リセット</button>
+</div>
+
+<script>
+const SUITS=[
+  {key:"s",disp:"♠",cls:"s"},
+  {key:"h",disp:"♥",cls:"h"},
+  {key:"d",disp:"♦",cls:"d"},
+  {key:"c",disp:"♣",cls:"c"}
+];
+const RANKS=["3","4","5","6","7","8","9","10","J","Q","K","A","2"];
+
+const deck={};
+const history=[];
+
+function initDeck(){
+  SUITS.forEach(s=>RANKS.forEach(r=>{deck[s.key+r]=0;}));
+  deck["jo"]=0;
+  history.length=0;
+}
+
+function buildGrid(){
+  const grid=document.getElementById("grid");
+  grid.innerHTML="";
+
+  grid.appendChild(mkel("div","hdr",""));
+  RANKS.forEach(r=>{
+    const h=document.createElement("div");
+    h.className="hdr";
+    const txt=document.createElement("span");
+    txt.textContent=r;
+    const mark=document.createElement("span");
+    mark.className="hdr-mark";
+    mark.id="rmark-"+r;
+    h.appendChild(txt);
+    h.appendChild(mark);
+    grid.appendChild(h);
+  });
+
+  SUITS.forEach(s=>{
+    const lbl=document.createElement("div");
+    lbl.className="suit-lbl suit-"+s.key;
+    const stxt=document.createElement("span");
+    stxt.textContent=s.disp;
+    const smark=document.createElement("span");
+    smark.className="suit-mark";
+    smark.id="smark-"+s.key;
+    lbl.appendChild(stxt);
+    lbl.appendChild(smark);
+    grid.appendChild(lbl);
+
+    RANKS.forEach(r=>{
+      const key=s.key+r;
+      const btn=document.createElement("div");
+      btn.className="card "+s.cls+" state-unknown";
+      btn.id="c-"+key;
+      btn.textContent=r;
+      btn.onclick=()=>cycleCard(key);
+      grid.appendChild(btn);
+    });
+  });
+
+  const cr=document.getElementById("countRow");
+  cr.innerHTML="";
+  cr.appendChild(mkel("div","count-cell","残"));
+  RANKS.forEach(r=>{
+    const c=mkel("div","count-cell","4");
+    c.id="cnt-"+r;
+    cr.appendChild(c);
+  });
+}
+
+function mkel(tag,cls,text){
+  const e=document.createElement(tag);
+  e.className=cls;e.textContent=text;return e;
+}
+
+function cycleCard(key){
+  const prev=deck[key];
+  deck[key]=(prev+1)%3;
+  history.push({key:key,prev:prev});
+  updateCardUI(key);
+  updateAll();
+}
+
+function updateCardUI(key){
+  const state=deck[key];
+  const cls=["state-unknown","state-played","state-mine"];
+  const btn=(key==="jo")?document.getElementById("jokerBtn"):document.getElementById("c-"+key);
+  cls.forEach(c=>btn.classList.remove(c));
+  btn.classList.add(cls[state]);
+}
+
+function updateAll(){
+  let myCount=0,unknownCount=0;
+  Object.values(deck).forEach(v=>{
+    if(v===2)myCount++;
+    else if(v===0)unknownCount++;
+  });
+  document.getElementById("myCount").textContent="自分: "+myCount+"枚";
+  document.getElementById("countText").textContent="相手の残り: "+unknownCount+"枚";
+
+  const rankInfo={};
+  RANKS.forEach(r=>{
+    let unknown=0;
+    SUITS.forEach(s=>{if(deck[s.key+r]===0)unknown++;});
+    rankInfo[r]=unknown;
+    const c=document.getElementById("cnt-"+r);
+    c.textContent=unknown;
+    c.className="count-cell";
+    if(unknown===0)c.classList.add("zero");
+    else if(unknown<=1)c.classList.add("warn");
+  });
+
+  updateRevMarks(rankInfo);
+  updateAlerts(rankInfo);
+}
+
+function updateRevMarks(rankInfo){
+  const jokerOpp=(deck["jo"]===0)?1:0;
+
+  RANKS.forEach(r=>{
+    document.getElementById("rmark-"+r).textContent="";
+  });
+  SUITS.forEach(s=>{
+    document.getElementById("smark-"+s.key).textContent="";
+  });
+
+  RANKS.forEach(r=>{
+    const opp=rankInfo[r];
+    const el=document.getElementById("rmark-"+r);
+    if(opp>=4){
+      el.textContent="🔴";
+    }else if(opp>=3&&jokerOpp>=1){
+      el.textContent="🟡";
+    }
+  });
+
+  const suitDanger={};
+  SUITS.forEach(s=>{suitDanger[s.key]=null;});
+
+  SUITS.forEach(s=>{
+    for(let i=0;i<=RANKS.length-4;i++){
+      const win=[RANKS[i],RANKS[i+1],RANKS[i+2],RANKS[i+3]];
+      let oppCount=0;
+      win.forEach(r=>{if(deck[s.key+r]===0)oppCount++;});
+
+      if(oppCount>=4){
+        suitDanger[s.key]="red";
+      }else if(oppCount>=3&&jokerOpp>=1&&suitDanger[s.key]!=="red"){
+        suitDanger[s.key]="yellow";
+      }
+    }
+  });
+
+  SUITS.forEach(s=>{
+    const el=document.getElementById("smark-"+s.key);
+    if(suitDanger[s.key]==="red"){
+      el.textContent="🔴";
+    }else if(suitDanger[s.key]==="yellow"){
+      el.textContent="🟡";
+    }
+  });
+}
+
+function updateAlerts(rankInfo){
+  const box=document.getElementById("alerts");
+  box.innerHTML="";
+  const alerts=[];
+  const jokerState=deck["jo"];
+
+  const u2=rankInfo["2"];
+  if(u2>=3)alerts.push({level:"danger",text:"🔴 2が"+u2+"枚相手側 → 終盤制圧に警戒"});
+  else if(u2===2)alerts.push({level:"warn",text:"🟠 2が2枚相手側"});
+  else if(u2===1)alerts.push({level:"info",text:"🔵 2が残り1枚相手側"});
+  else alerts.push({level:"safe",text:"✅ 2は全て処理済み"});
+
+  if(jokerState===0){
+    const s3=deck["s3"];
+    if(s3===1)alerts.push({level:"danger",text:"🃏 Joker未出 → スペ3消費済み（返し手なし）"});
+    else if(s3===0)alerts.push({level:"warn",text:"🃏 Joker未出 → スペ3も未出（所在不明）"});
+    else alerts.push({level:"info",text:"🃏 Joker未出 → スペ3持ち（返せる）"});
+  }
+
+  const u8=rankInfo["8"];
+  if(u8>=3)alerts.push({level:"warn",text:"✂ 8が"+u8+"枚相手側 → 8切り警戒"});
+  else if(u8>=1)alerts.push({level:"info",text:"✂ 8が"+u8+"枚相手側"});
+  else alerts.push({level:"safe",text:"✂ 8は全て処理済み"});
+
+  const uA=rankInfo["A"];
+  if(uA>=3)alerts.push({level:"warn",text:"👑 Aが"+uA+"枚相手側 → 高火力に注意"});
+
+  let totalUnknown=0;
+  Object.values(deck).forEach(v=>{if(v===0)totalUnknown++;});
+  if(totalUnknown>0&&totalUnknown<=6){
+    const left=[];
+    RANKS.forEach(r=>{if(rankInfo[r]>0)left.push(r+"×"+rankInfo[r]);});
+    if(jokerState===0)left.push("Jo");
+    alerts.push({level:"danger",text:"🏁 終盤！相手残り"+totalUnknown+"枚: "+left.join(", ")});
+  }
+
+  if(alerts.length===0){
+    box.innerHTML='<div class="no-alert">カードを入力すると警戒情報を表示</div>';
+    return;
+  }
+  alerts.forEach(a=>{
+    const d=document.createElement("div");
+    d.className="alert-item alert-"+a.level;
+    d.textContent=a.text;
+    box.appendChild(d);
+  });
+}
+
+function undo(){
+  if(!history.length)return;
+  const last=history.pop();
+  deck[last.key]=last.prev;
+  updateCardUI(last.key);
+  updateAll();
+}
+
+function resetAll(){
+  if(!confirm("リセット？"))return;
+  initDeck();
+  Object.keys(deck).forEach(k=>updateCardUI(k));
+  updateAll();
+}
+
+initDeck();
+buildGrid();
+updateAll();
+</script>
+</body>
+</html>
